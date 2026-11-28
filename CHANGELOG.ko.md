@@ -2,6 +2,7 @@
 
 [English](CHANGELOG.md)
 
+- S12: `test/manifest-shape.test.mjs`가 core plugin specification의 필수 멤버 `maker`를 목록에 두고 maker `soksak`을 기대한다.
 - S11: release build가 release의 skill 폴더를 `.claude/skills/` 아래에 두고 LICENSE를 함께 둔 maker 폴더 `plugin/`을 쓰며, session은 이를 `--plugin-dir`와 `--add-dir`로 읽는다. group 객체는 agents.makers contract의 멤버만 갖고, `plugin`은 `plugin`, 폴더는 `.superpowers/` 하나이며, group은 project에 파일을 쓰지 않는다. Test: `test/group-shape.test.mjs`, `test/release-build.test.mjs`.
 - F1250-6: `plugin.json`이 `maker`를 `soksak`으로 선언한다. 배포 조직의 publisher다.
 - S10: Release build가 기여 module `group/superpowers.js`를 data를 안에 담고 import가 없는 자기 완결된 ES module 하나로 쓴다. core가 제공 plugin의 page에 그 파일만 허용하기 때문이다. `groupFrom`의 source는 `src/group.js`로 옮기고, `group/files.js`는 없앤다. version은 0.0.2다. Test: `test/release-build.test.mjs`가 build된 module을 `es-module-lexer`로 parse하고 static import와 dynamic import가 없기를 요구한다.

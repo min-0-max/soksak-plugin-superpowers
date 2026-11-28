@@ -10,13 +10,18 @@ const manifest = JSON.parse(read("plugin.json"));
 const pkg = JSON.parse(read("package.json"));
 
 // Every member that the plugin.json table of core docs/spec/plugins.md lists. A member outside this list is an unknown member.
+// `maker` is the required publisher of that table, which the registry index copies.
 const SPEC_MEMBERS = [
-  "id", "name", "description", "surface", "surface.unload", "mark", "icon", "sections", "sidebars", "preview",
+  "id", "name", "description", "maker", "surface", "surface.unload", "mark", "icon", "sections", "sidebars", "preview",
   "dependencies", "events", "extends", "contributes", "data", "sessions", "background",
 ];
 
-test("plugin.json declares exactly id, name, description, dependencies and contributes", () => {
-  assert.deepEqual(Object.keys(manifest).sort(), ["contributes", "dependencies", "description", "id", "name"]);
+test("plugin.json declares exactly id, name, description, maker, dependencies and contributes", () => {
+  assert.deepEqual(Object.keys(manifest).sort(), ["contributes", "dependencies", "description", "id", "maker", "name"]);
+});
+
+test("the maker is soksak, the publisher of the release organisation", () => {
+  assert.equal(manifest.maker, "soksak");
 });
 
 test("every member of plugin.json is a member of the plugin specification", () => {
