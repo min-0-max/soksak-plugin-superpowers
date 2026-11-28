@@ -2,6 +2,7 @@
 
 [English](CHANGELOG.md)
 
+- F1250-6: `plugin.json`이 `maker`를 `soksak`으로 선언한다. 배포 조직의 publisher다.
 - S10: Release build가 기여 module `group/superpowers.js`를 data를 안에 담고 import가 없는 자기 완결된 ES module 하나로 쓴다. core가 제공 plugin의 page에 그 파일만 허용하기 때문이다. `groupFrom`의 source는 `src/group.js`로 옮기고, `group/files.js`는 없앤다. version은 0.0.2다. Test: `test/release-build.test.mjs`가 build된 module을 `es-module-lexer`로 parse하고 static import와 dynamic import가 없기를 요구한다.
 - S9: `package.json`이 license MIT를 선언해서 registry가 release를 싣는다. version은 0.0.1이다.
 - S8: Workflow `ci.yml`과 `release.yml`이 push마다 검사하고 `make pack`으로 release한다.

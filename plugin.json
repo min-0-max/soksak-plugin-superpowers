@@ -2,6 +2,7 @@
   "id": "superpowers",
   "name": "Superpowers",
   "description": "Contributes the superpowers maker group to the agents plugin. The plugin has no surface, so it adds no card and no sidebar section.",
+  "maker": "soksak",
   "dependencies": {
     "@soksak/plugin-agents": ">=0.0.1"
   },
