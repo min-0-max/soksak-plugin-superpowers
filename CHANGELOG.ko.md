@@ -2,6 +2,7 @@
 
 [English](CHANGELOG.md)
 
+- S13: package.json의 repository 필드는 registry가 요구하는 https://github.com/min-0-max/soksak-plugin-superpowers 형식이다.
 - S12: `test/manifest-shape.test.mjs`가 core plugin specification의 필수 멤버 `maker`를 목록에 두고 maker `soksak`을 기대한다.
 - S11: release build가 release의 skill 폴더를 `.claude/skills/` 아래에 두고 LICENSE를 함께 둔 maker 폴더 `plugin/`을 쓰며, session은 이를 `--plugin-dir`와 `--add-dir`로 읽는다. group 객체는 agents.makers contract의 멤버만 갖고, `plugin`은 `plugin`, 폴더는 `.superpowers/` 하나이며, group은 project에 파일을 쓰지 않는다. Test: `test/group-shape.test.mjs`, `test/release-build.test.mjs`.
 - F1250-6: `plugin.json`이 `maker`를 `soksak`으로 선언한다. 배포 조직의 publisher다.

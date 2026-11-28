@@ -2,6 +2,7 @@
 
 [한국어](CHANGELOG.ko.md)
 
+- S13: The package.json repository field is https://github.com/min-0-max/soksak-plugin-superpowers, the form that the registry requires.
 - S12: `test/manifest-shape.test.mjs` lists the required member `maker` of the core plugin specification and expects the maker `soksak`.
 - S11: The release build writes the maker folder `plugin/` with the skill folders of the release under `.claude/skills/` and its LICENSE, which a session reads with `--plugin-dir` and `--add-dir`; the group object holds only the members of the agents.makers contract, with `plugin` `plugin` and the one folder `.superpowers/`, and the group writes no file into a project. Tests: `test/group-shape.test.mjs`, `test/release-build.test.mjs`.
 - F1250-6: `plugin.json` declares `maker` as `soksak`, the publisher of the release organisation.
