@@ -1,43 +1,33 @@
 #!/usr/bin/env node
 // Builds the generated files of the superpowers group from the obra/superpowers release pinned in release/upstream.json:
-//   group/superpowers.js        the contributed module: the constant DATA with the skill folders (.claude/skills/<name> with
-//                               SKILL.md), the agent (the main skill file) and every file of those folders with its project
-//                               path and text, then the text of src/group.js, then group(). Core grants the page of the
-//                               providing plugin only this file (core docs/spec/plugins.md), so the module imports nothing.
-//   group/superpowers.LICENSE   the LICENSE of the release
-// The skill folders of the release are skills/<name>, and the project copy lies under .claude/skills/, where Claude Code reads
-// project skills. The plugin manifest and the hooks are a Claude Code plugin install concern, so they are not project files.
-// The release file must equal its sha256 pin before anything is extracted or written. The build reads no other network address.
+//   plugin/.claude/skills/<name>/   the maker folder: each skill folder of the release (skills/<name> with SKILL.md), copied with
+//                                   every file it holds and its mode, unchanged; a session reads it with --plugin-dir and
+//                                   --add-dir (agents docs/spec/makers.md), and Claude Code loads the skills of the added folder
+//                                   under their own names
+//   plugin/LICENSE                  the LICENSE of the release
+//   group/superpowers.js            the contributed module: the constant DATA with the agent (the main skill file of
+//                                   using-superpowers in the maker folder), then the text of src/group.js, then group(). Core grants
+//                                   the page of the providing plugin only this file (core docs/spec/plugins.md), so the module
+//                                   imports nothing, and it holds no file of the release.
+// The plugin manifest and the hooks of the release are not copied: the hook of the release reads the skills at the plugin root,
+// and the maker folder holds them under .claude/skills/, where the added folder gives them their own names.
+// The release file must equal its sha256 pin before anything is extracted or written. Every check runs before the first write.
+// The build reads no other network address.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync, copyFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-// The project folder of each upstream skill folder, and the agent: the main skill file of the using-superpowers skill.
+// The maker folder of the release, the folder of the skills in it, and the agent: the main skill file of the using-superpowers skill.
+const PLUGIN = "plugin";
 const SKILL_FOLDER = ".claude/skills";
 const AGENT_FILE = `${SKILL_FOLDER}/using-superpowers/SKILL.md`;
 
-// listFiles returns the paths of the files under folder, relative to it, with a slash between the parts.
-function listFiles(folder, prefix = "") {
-  return readdirSync(join(folder, prefix), { withFileTypes: true }).flatMap((entry) => {
-    const path = prefix === "" ? entry.name : `${prefix}/${entry.name}`;
-    return entry.isDirectory() ? listFiles(folder, path) : [path];
-  });
-}
-
-// readText returns the UTF-8 text of a file; a file that is not UTF-8 text is an error that names it.
-function readText(path, file) {
-  try {
-    return new TextDecoder("utf-8", { fatal: true }).decode(readFileSync(path));
-  } catch {
-    throw new Error(`${file} is not UTF-8 text`);
-  }
-}
-
-// buildRelease checks the release file and writes group/superpowers.js and group/superpowers.LICENSE under out. Every check runs before the first write.
+// buildRelease checks the release file and writes the maker folder plugin/ and group/superpowers.js under out. Every check runs
+// before the first write, and the maker folder is replaced as a whole, so it holds only the skills of this release.
 export function buildRelease({ releaseFile, sha256, version, out }) {
   if (typeof version !== "string" || version === "") throw new Error("buildRelease requires the release version");
   const digest = createHash("sha256").update(readFileSync(releaseFile)).digest("hex");
@@ -54,30 +44,22 @@ export function buildRelease({ releaseFile, sha256, version, out }) {
     const license = join(source, "LICENSE");
     if (!existsSync(license)) throw new Error(`release file holds no LICENSE at its top: ${releaseFile}`);
 
-    const files = [];
     const skillSource = join(source, "skills");
     const skills = readdirSync(skillSource, { withFileTypes: true })
       .filter((entry) => entry.isDirectory() && existsSync(join(skillSource, entry.name, "SKILL.md")))
       .map((entry) => entry.name)
       .sort();
     if (!skills.includes("using-superpowers")) throw new Error(`release file holds no skills/using-superpowers/SKILL.md`);
-    for (const name of skills) {
-      for (const file of listFiles(join(skillSource, name)).sort()) {
-        const upstream = join(skillSource, name, file);
-        const entry = { path: `${SKILL_FOLDER}/${name}/${file}`, text: readText(upstream, `skills/${name}/${file}`) };
-        // A file whose header mode has an execute bit carries executable true, so the import sets the bit of the project file.
-        if ((statSync(upstream).mode & 0o111) !== 0) entry.executable = true;
-        files.push(entry);
-      }
-    }
 
     const agents = [{ name: "superpowers", path: AGENT_FILE, cli: "claude" }];
-    const data = { agents, skills: skills.map((name) => `${SKILL_FOLDER}/${name}`), files };
-    const module = `const DATA = ${JSON.stringify(data, null, 2)};\n\n${readFileSync(join(ROOT, "src", "group.js"), "utf8")}\n// Returns the group object of the data that the release build wrote.\nexport async function group() {\n  return groupFrom(DATA);\n}\n`;
+    const module = `const DATA = ${JSON.stringify({ agents }, null, 2)};\n\n${readFileSync(join(ROOT, "src", "group.js"), "utf8")}\n// Returns the group object of the data that the release build wrote.\nexport async function group() {\n  return groupFrom(DATA);\n}\n`;
 
+    const maker = join(out, PLUGIN);
+    rmSync(maker, { recursive: true, force: true });
+    for (const name of skills) cpSync(join(skillSource, name), join(maker, SKILL_FOLDER, name), { recursive: true });
+    cpSync(license, join(maker, "LICENSE"));
     mkdirSync(join(out, "group"), { recursive: true });
     writeFileSync(join(out, "group", "superpowers.js"), module);
-    copyFileSync(license, join(out, "group", "superpowers.LICENSE"));
   } finally {
     rmSync(work, { recursive: true, force: true });
   }

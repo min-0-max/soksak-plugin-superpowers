@@ -16,7 +16,7 @@
   "files": [
     "plugin.json",
     "group/superpowers.js",
-    "group/superpowers.LICENSE"
+    "plugin"
   ],
   "scripts": {
     "build": "node scripts/build-release.mjs",

@@ -1,5 +1,7 @@
-// Checks the group object that src/group.js builds from the data, with literal expectations, against the
-// group object of the agents.makers interface (agents docs/spec/makers.md).
+// Checks the group object that src/group.js builds from the data, with literal expectations, against the group object of the
+// agents.makers interface (agents docs/spec/makers.md): the object holds only the members of that contract, its maker folder is
+// the folder plugin/ of the release, which a session loads with --plugin-dir and --add-dir, and the group writes no file into a
+// project.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -8,37 +10,34 @@ import { groupFrom } from "../src/group.js";
 const manifest = JSON.parse(readFileSync(new URL("../plugin.json", import.meta.url), "utf8"));
 const item = manifest.contributes["agents.makers"][0];
 
+// The members of the group object of agents docs/spec/makers.md#group-object; a member outside this list makes the group invalid.
+const CONTRACT_MEMBERS = ["agents", "clis", "folders", "id", "name", "plugin", "rules", "variables"];
 const AGENT = ".claude/skills/using-superpowers/SKILL.md";
 
 function data(overrides = {}) {
-  return {
-    agents: [{ name: "superpowers", path: AGENT, cli: "claude" }],
-    skills: [".claude/skills/brainstorming", ".claude/skills/using-superpowers"],
-    files: [
-      { path: ".claude/skills/brainstorming/SKILL.md", text: "---\nname: brainstorming\n---\n" },
-      { path: AGENT, text: "---\nname: using-superpowers\n---\n" },
-    ],
-    ...overrides,
-  };
+  return { agents: [{ name: "superpowers", path: AGENT, cli: "claude" }], ...overrides };
 }
-
-test("groupFrom passes the executable member of a file, and refuses a value that is not a boolean", () => {
-  const marked = data().files.map((file, i) => (i === 0 ? { ...file, executable: true } : file));
-  assert.equal(groupFrom(data({ files: marked })).files[0].executable, true);
-  assert.equal("executable" in groupFrom(data()).files[0], false);
-  const refused = data().files.map((file, i) => (i === 0 ? { ...file, executable: "yes" } : file));
-  assert.throws(() => groupFrom(data({ files: refused })), /files\[0\]\.executable must be a boolean/);
-});
 
 test("the source exports the function groupFrom", async () => {
   const module = await import("../src/group.js");
   assert.equal(typeof module.groupFrom, "function");
 });
 
-test("groupFrom returns the superpowers group object with the members of the interface", () => {
-  assert.deepEqual(Object.keys(groupFrom(data())).sort(), [
-    "agents", "clis", "files", "folders", "id", "name", "path", "plugin", "rules", "skills", "variables",
-  ]);
+test("the group object holds exactly the members of the agents.makers group contract", () => {
+  assert.deepEqual(Object.keys(groupFrom(data())).sort(), CONTRACT_MEMBERS);
+});
+
+test("the group object is frozen, so a caller cannot change the group it receives", () => {
+  const value = groupFrom(data());
+  assert.ok(Object.isFrozen(value) && Object.isFrozen(value.folders) && Object.isFrozen(value.rules) && Object.isFrozen(value.variables));
+});
+
+test("the maker folder is the folder plugin/ of the release, which a session reads with --plugin-dir and --add-dir", () => {
+  assert.equal(groupFrom(data()).plugin, "plugin");
+});
+
+test("the group creates only .superpowers/ in the project, because no file of the maker folder is written into a project", () => {
+  assert.deepEqual(groupFrom(data()).folders, [".superpowers/"]);
 });
 
 test("the group id and name are the id and name of the contributed item", () => {
@@ -49,43 +48,29 @@ test("the group id and name are the id and name of the contributed item", () => 
   assert.equal(value.name, "Superpowers");
 });
 
-test("the one agent names its main skill file, which is an entry of files", () => {
-  const value = groupFrom(data());
-  assert.deepEqual(value.agents, [{ name: "superpowers", path: AGENT, cli: "claude" }]);
-  assert.ok(value.files.some((file) => file.path === AGENT));
+test("the one agent names its main skill file in the maker folder and the claude CLI", () => {
+  assert.deepEqual(groupFrom(data()).agents, [{ name: "superpowers", path: AGENT, cli: "claude" }]);
 });
 
-test("an agent path that names no entry of files is refused, and the error names the agent field", () => {
-  const files = data().files.filter((file) => file.path !== AGENT);
-  assert.throws(() => groupFrom(data({ files })), /agents\[0\]\.path/);
+test("a data member other than agents is refused, and the error names the member", () => {
+  assert.throws(() => groupFrom(data({ files: [] })), /DATA\.files is not a member of the data/);
 });
 
-test("a file outside the project folders is refused, and the error names the file", () => {
-  const files = [...data().files, { path: "docs/README.md", text: "x" }];
-  assert.throws(() => groupFrom(data({ files })), /files\[2\]\.path.*docs\/README\.md/);
+test("an agent path outside .claude/ of the maker folder is refused, and the error names the agent field", () => {
+  assert.throws(() => groupFrom(data({ agents: [{ name: "superpowers", path: "skills/using-superpowers/SKILL.md", cli: "claude" }] })), /agents\[0\]\.path/);
+  assert.throws(() => groupFrom(data({ agents: [{ name: "superpowers", path: ".claude/../x.md", cli: "claude" }] })), /agents\[0\]\.path/);
 });
 
-test("a repeated file path is refused", () => {
-  const files = [...data().files, { path: AGENT, text: "again" }];
-  assert.throws(() => groupFrom(data({ files })), /files\[2\]\.path.*repeats/);
+test("an agent whose cli is not claude is refused", () => {
+  assert.throws(() => groupFrom(data({ agents: [{ name: "superpowers", path: AGENT, cli: "codex" }] })), /agents\[0\]\.cli must be claude/);
 });
 
-test("the folders are the project paths that the upstream files and the .superpowers rules use", () => {
-  assert.deepEqual(groupFrom(data()).folders, [".superpowers/", ".claude/skills/"]);
-});
-
-test("superpowers runs claude only, because its SessionStart hook needs claude", () => {
+test("superpowers runs claude only, because its skills are read by Claude Code from the added maker folder", () => {
   assert.deepEqual(groupFrom(data()).clis, ["claude"]);
 });
 
-test("the skill folders are project paths of the files", () => {
-  assert.deepEqual(groupFrom(data()).skills, [".claude/skills/brainstorming", ".claude/skills/using-superpowers"]);
-});
-
-test("superpowers sets no variables and prepends no PATH folders", () => {
-  const value = groupFrom(data());
-  assert.deepEqual(value.variables, {});
-  assert.deepEqual(value.path, []);
+test("superpowers sets no variables", () => {
+  assert.deepEqual(groupFrom(data()).variables, {});
 });
 
 test("the rules name the plan, spec and worktree locations inside .superpowers/", () => {
