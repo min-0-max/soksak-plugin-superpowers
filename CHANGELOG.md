@@ -2,6 +2,7 @@
 
 [한국어](CHANGELOG.ko.md)
 
+- S14: Version 0.0.3 is released.
 - S15: `engines.soksak` is `^0.0.61`, the first core release that reads the member `maker`.
 - S14: The version is 0.0.3, which releases the `maker` field of `plugin.json` for the registry format 4 build, which reads it from the newest listed version.
 - S13: The package.json repository field is https://github.com/min-0-max/soksak-plugin-superpowers, the form that the registry requires.
